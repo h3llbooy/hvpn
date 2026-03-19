@@ -448,9 +448,15 @@ var ptabCfg = [
 
 function renderPtabs() {
   var el = document.getElementById('ptabs');
-  el.innerHTML = ptabCfg.map(function(t) {
-    return '<div class="ptab'+(t.id===curPlatform?' sel':'')+'" onclick="setPlatform(''+t.id+'',this)">'+t.label+'</div>';
-  }).join('');
+  if(!el) return;
+  el.innerHTML = '';
+  ptabCfg.forEach(function(t) {
+    var d = document.createElement('div');
+    d.className = 'ptab' + (t.id===curPlatform?' sel':'');
+    d.textContent = t.label;
+    d.onclick = function(){ setPlatform(t.id, d); };
+    el.appendChild(d);
+  });
 }
 
 function setPlatform(p, el) {
@@ -469,39 +475,57 @@ function toggleApp(id) {
 }
 
 function renderApps() {
-  var apps = (PLATFORMS[curPlatform]||PLATFORMS.windows).apps;
-  var html = '';
-  apps.forEach(function(app) {
-    html += '<div class="app-item" id="ai-'+app.id+'">';
-    html += '<div class="app-hdr" onclick="toggleApp(''+app.id+'')"><div class="app-ico">'+app.icon+'</div>';
-    html += '<div class="app-info"><div class="app-name">'+app.name+(app.rec?'<span class="rec-badge">Рекомендуем</span>':'')+'</div>';
-    html += '<div class="app-desc">'+app.desc+'</div></div>';
-    html += '<div class="app-arr">▾</div></div>';
-    html += '<div class="app-body"><div class="app-body-inner">';
-    // Steps
-    html += '<div class="steps">';
-    app.steps.forEach(function(s, i) {
-      html += '<div class="step"><div class="step-n">'+(i+1)+'</div><div class="step-t">'+s+'</div></div>';
-    });
-    html += '</div>';
-    // Download links
-    if (app.links && app.links.length) {
-      html += '<div class="dl-links">';
-      app.links.forEach(function(lnk) {
-        html += '<a class="dl-link" href="'+lnk.u+'" target="_blank">';
-        html += '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
-        html += lnk.l + (lnk.b ? '<span class="dl-badge">'+lnk.b+'</span>' : '') + '</a>';
-      });
-      html += '</div>';
-    }
-    // Connect button using app's deep link scheme
-    html += '<button class="btn-connect-app" onclick="connectApp(''+app.id+'')">⚡ Добавить подписку в '+app.name+'</button>';
-    html += '</div></div></div>';
+  var list = document.getElementById('appList');
+  if(!list) return;
+  list.innerHTML = '';
+  var data = platforms[curPlatform];
+  if(!data) return;
+  data.apps.forEach(function(app) {
+    var item = document.createElement('div');
+    item.className = 'app-item';
+    item.id = 'app-' + app.id;
+    
+    var hdr = document.createElement('div');
+    hdr.className = 'app-header';
+    hdr.innerHTML = '<div class="app-icon">'+app.icon+'</div><div class="app-info"><div class="app-name">'+app.name+(app.rec?'<span class="rec-badge">'+T[lang].rec+'</span>':'')+'</div></div><div class="app-arrow">▼</div>';
+    hdr.onclick = function(){ toggleApp(app.id); };
+    
+    var body = document.createElement('div');
+    body.className = 'app-body';
+    var inner = document.createElement('div');
+    inner.className = 'app-body-inner';
+    
+    var steps = (app['steps_'+lang] || app.steps_ru || []);
+    var stepsHtml = '<div class="app-steps">';
+    steps.forEach(function(s,i){ stepsHtml += '<div class="app-step"><div class="app-step-num">'+(i+1)+'</div><div class="app-step-text">'+s+'</div></div>'; });
+    stepsHtml += '</div>';
+    
+    var connectBtn = document.createElement('button');
+    connectBtn.className = 'btn-connect-app';
+    connectBtn.innerHTML = '⚡ Добавить подписку в ' + app.name;
+    connectBtn.onclick = function(){ connectApp(app.id); };
+    
+    var dlBtn = document.createElement('a');
+    dlBtn.className = 'btn-dl';
+    dlBtn.href = app.url;
+    dlBtn.target = '_blank';
+    dlBtn.innerHTML = T[lang].dl + app.name;
+    
+    inner.innerHTML = stepsHtml;
+    inner.appendChild(connectBtn);
+    inner.appendChild(document.createElement('br'));
+    inner.appendChild(dlBtn);
+    body.appendChild(inner);
+    
+    item.appendChild(hdr);
+    item.appendChild(body);
+    list.appendChild(item);
   });
-  document.getElementById('appList').innerHTML = html;
-  // Auto-open first
-  var first = apps[0];
-  if (first) document.getElementById('ai-'+first.id).classList.add('open');
+  // Auto-expand first
+  if(data.apps.length) {
+    var first = document.getElementById('app-' + data.apps[0].id);
+    if(first) first.classList.add('active');
+  }
 }
 
 function connectHapp(e) {
